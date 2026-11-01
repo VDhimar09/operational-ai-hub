@@ -1,7 +1,10 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer, PageHeader } from "@/components/app/shell";
 import { Metric, Panel, PanelHeader } from "@/components/app/ui";
 import { analyticsKpis, departments, riskTrend, workflowCompletion } from "@/lib/mock/data";
+import { calculateWorkflowAnalytics, type WorkflowAnalytics } from "@/lib/workflow-analytics";
+import { loadWorkflowRuns } from "@/lib/workflow-storage";
 import {
   Bar,
   BarChart,
@@ -42,6 +45,18 @@ const colors = [
 ];
 
 function AnalyticsPage() {
+  const [workflowMetrics, setWorkflowMetrics] = useState<WorkflowAnalytics>(() =>
+    calculateWorkflowAnalytics([]),
+  );
+
+  // Load saved workflow simulation metrics from local storage.
+  useEffect(() => {
+    const savedRuns = loadWorkflowRuns();
+    setWorkflowMetrics(calculateWorkflowAnalytics(savedRuns));
+  }, []);
+
+  const decidedApprovals = workflowMetrics.approvalsGranted + workflowMetrics.approvalsRejected;
+
   return (
     <PageContainer>
       <PageHeader
@@ -50,7 +65,8 @@ function AnalyticsPage() {
         description="Operational performance, AI accuracy, downtime, and departmental health — normalised across your organisations."
       />
 
-      <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Existing executive KPIs - sample data */}
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {analyticsKpis.map((k) => (
           <Metric
             key={k.label}
@@ -62,7 +78,36 @@ function AnalyticsPage() {
         ))}
       </div>
 
-      <div className="mt-4 grid grid-cols-1 xl:grid-cols-3 gap-4">
+      {/* Workflow simulation analytics - saved local data */}
+      <Panel className="mt-6">
+        <PanelHeader
+          title="Workflow Simulation Analytics"
+          subtitle="Metrics calculated from your saved workflow simulation history"
+        />
+
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Metric label="Total Runs" value={workflowMetrics.totalRuns} />
+          <Metric label="Completed Runs" value={workflowMetrics.completedRuns} />
+          <Metric label="Failed Runs" value={workflowMetrics.failedRuns} />
+          <Metric label="Rejected Runs" value={workflowMetrics.rejectedRuns} />
+          <Metric label="Awaiting Approval" value={workflowMetrics.waitingRuns} />
+          <Metric label="Completion Rate" value={`${workflowMetrics.successRate.toFixed(1)}%`} />
+          <Metric
+            label="Approval Rate"
+            value={decidedApprovals === 0 ? "—" : `${workflowMetrics.approvalRate.toFixed(1)}%`}
+          />
+          <Metric label="Approval Requests" value={workflowMetrics.approvalRequests} />
+        </div>
+
+        <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
+          These metrics are based on locally saved simulations. They do not represent live
+          production workflow activity. Refresh the page after running or approving workflows to
+          update the figures.
+        </p>
+      </Panel>
+
+      {/* Existing charts - retained */}
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Panel className="xl:col-span-2">
           <PanelHeader title="Risk vs. AI-adjusted risk" subtitle="Weekly trend" />
           <div className="h-72">
@@ -135,7 +180,7 @@ function AnalyticsPage() {
         </Panel>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 xl:grid-cols-3 gap-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Panel>
           <PanelHeader title="Department performance" subtitle="Composite readiness" />
           <div className="h-64">

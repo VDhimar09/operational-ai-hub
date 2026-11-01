@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer, PageHeader } from "@/components/app/shell";
 import { Panel } from "@/components/app/ui";
@@ -9,6 +9,7 @@ import {
   type SimulationRun,
   type SimulationStepStatus,
 } from "@/lib/workflow-simulation";
+import { loadWorkflowRuns, saveWorkflowRuns } from "@/lib/workflow-storage";
 import {
   Activity,
   Bot,
@@ -55,12 +56,30 @@ function WorkflowsPage() {
   const [currentRun, setCurrentRun] = useState<SimulationRun | null>(null);
   const [history, setHistory] = useState<SimulationRun[]>([]);
   const [message, setMessage] = useState("");
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Restore previously saved workflow history when the page loads.
+  useEffect(() => {
+    const savedRuns = loadWorkflowRuns();
+
+    setHistory(savedRuns);
+    setCurrentRun(savedRuns[0] ?? null);
+    setHistoryLoaded(true);
+  }, []);
+
+  // Save workflow history whenever it changes.
+  useEffect(() => {
+    if (historyLoaded) {
+      saveWorkflowRuns(history);
+    }
+  }, [history, historyLoaded]);
 
   function simulate() {
     const run = startSimulation(workflowNodes, `SIM-${Date.now()}`, new Date().toISOString());
 
     setCurrentRun(run);
     setHistory((previous) => [run, ...previous].slice(0, 10));
+
     setMessage(
       run.completionStatus === "Waiting for approval"
         ? "Simulation paused. Review the workflow and approve or reject it."
@@ -74,6 +93,7 @@ function WorkflowsPage() {
     const updatedRun = resolveApproval(currentRun, decision);
 
     setCurrentRun(updatedRun);
+
     setHistory((previous) => previous.map((run) => (run.id === updatedRun.id ? updatedRun : run)));
 
     setMessage(
@@ -383,7 +403,7 @@ function WorkflowsPage() {
           <h2 className="text-sm font-semibold">Simulation history</h2>
 
           <span className="text-xs text-muted-foreground">
-            {history.length} run{history.length === 1 ? "" : "s"} · Current session only
+            {history.length} run{history.length === 1 ? "" : "s"} · Saved locally
           </span>
         </div>
 
