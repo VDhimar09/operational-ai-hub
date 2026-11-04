@@ -6,9 +6,11 @@ import { workflowNodes } from "@/lib/mock/data";
 import {
   resolveApproval,
   startSimulation,
+  validateWorkflow,
   type SimulationRun,
   type SimulationStepStatus,
   type SimulationCompletionStatus,
+  type WorkflowValidationIssue,
 } from "@/lib/workflow-simulation";
 import { loadWorkflowRuns, saveWorkflowRuns } from "@/lib/workflow-storage";
 import {
@@ -74,6 +76,7 @@ function WorkflowsPage() {
   const [history, setHistory] = useState<SimulationRun[]>([]);
   const [message, setMessage] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [validationIssues, setValidationIssues] = useState<WorkflowValidationIssue[]>([]);
 
   // Phase 4.1: Search and status filters
   const [searchTerm, setSearchTerm] = useState("");
@@ -96,16 +99,24 @@ function WorkflowsPage() {
   }, [history, historyLoaded]);
 
   function simulate() {
+    // Validate the workflow before starting simulation.
+    const issues = validateWorkflow(workflowNodes);
+
+    setValidationIssues(issues);
+
+    // Stop simulation if validation fails.
+    if (issues.length > 0) {
+      setMessage("Workflow validation failed. Please fix the issues below.");
+      return;
+    }
+
+    // Start simulation only when validation passes.
     const run = startSimulation(workflowNodes, `SIM-${Date.now()}`, new Date().toISOString());
 
     setCurrentRun(run);
     setHistory((previous) => [run, ...previous].slice(0, 10));
 
-    setMessage(
-      run.completionStatus === "Waiting for approval"
-        ? "Simulation paused. Review the workflow and approve or reject it."
-        : "Simulation could not start because the workflow has no approval step.",
-    );
+    setMessage("Workflow validation passed. Simulation started successfully.");
   }
 
   function decideApproval(decision: "approve" | "reject") {
@@ -181,6 +192,23 @@ function WorkflowsPage() {
           className="mt-4 rounded-lg border border-border bg-card p-3 text-sm"
         >
           {message}
+        </div>
+      )}
+
+      {validationIssues.length > 0 && (
+        <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-red-800">
+            <XCircle className="h-4 w-4" />
+            Workflow validation failed
+          </div>
+
+          <ul className="mt-3 space-y-2">
+            {validationIssues.map((issue, index) => (
+              <li key={`${issue.code}-${index}`} className="text-xs text-red-700">
+                • {issue.message}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -263,94 +291,93 @@ function WorkflowsPage() {
                         {node.desc}
                       </p>
 
-                      <div className="mt-3">
-                        {step ? (
-                          <span
-                            className={`inline-flex rounded-full px-2 py-1 text-[10px] font-medium ${statusClasses(step.status)}`}
-                          >
-                            {step.status}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] text-muted-foreground">Not run</span>
-                        )}
-                      </div>
+                      {step && (
+                        <div
+                          className={`mt-3 inline-flex rounded-full px-2 py-1 text-[10px] font-medium ${statusClasses(step.status)}`}
+                        >
+                          {step.status}
+                        </div>
+                      )}
                     </div>
 
                     {index < workflowNodes.length - 1 && (
-                      <svg
-                        aria-hidden="true"
-                        width="32"
-                        height="12"
-                        className="mt-8 shrink-0 text-border"
-                      >
-                        <line
-                          x1="0"
-                          y1="6"
-                          x2="24"
-                          y2="6"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeDasharray="3 3"
-                        />
-                        <polygon points="24,2 32,6 24,10" fill="currentColor" />
-                      </svg>
+                      <div className="mt-8 flex items-center text-muted-foreground">
+                        <GitBranch className="h-4 w-4" />
+                      </div>
                     )}
                   </div>
                 );
               })}
             </div>
           </div>
+        </Panel>
+      </div>
+      {/* Execution controls and details */}
+      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Panel>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-semibold">Human Approval</h2>
+          </div>
 
-          {/* Human approval */}
-          {waitingForApproval && (
-            <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 text-amber-700" />
+          {waitingForApproval ? (
+            <div className="mt-4">
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <p className="text-sm font-semibold text-amber-800">Approval required</p>
+                <p className="mt-1 text-xs text-amber-700">
+                  The simulation is paused until a human decision is made.
+                </p>
+              </div>
 
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-amber-950">Human approval required</h3>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => decideApproval("approve")}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Approve
+                  </span>
+                </button>
 
-                  <p className="mt-1 text-xs text-amber-900">
-                    Review this simulated workflow before allowing the remaining steps to complete.
-                    No real operational actions will run.
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => decideApproval("approve")}
-                      className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Approve
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => decideApproval("reject")}
-                      className="rounded-lg border border-red-300 bg-white px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <XCircle className="h-3.5 w-3.5" />
-                        Reject
-                      </span>
-                    </button>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => decideApproval("reject")}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-xs font-medium text-white hover:bg-red-700"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <XCircle className="h-3.5 w-3.5" />
+                    Reject
+                  </span>
+                </button>
               </div>
             </div>
+          ) : (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Run a workflow simulation to reach the human approval stage.
+            </p>
           )}
+        </Panel>
 
-          {/* Selected execution details */}
-          {currentRun && (
-            <div className="mt-4 rounded-xl border border-border p-4">
+        <Panel>
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-semibold">Execution Summary</h2>
+          </div>
+
+          {!currentRun ? (
+            <div className="mt-4 rounded-lg border border-dashed border-border p-5 text-center">
+              <Activity className="mx-auto h-7 w-7 text-muted-foreground" />
+              <p className="mt-2 text-sm font-medium">No simulation selected</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Select Simulate to start a workflow execution.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold">Execution Details</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Selected workflow execution</p>
-                </div>
+                <span className="text-xs text-muted-foreground">Completion status</span>
 
                 <span
                   className={`rounded-full px-2 py-1 text-xs font-medium ${completionStatusClasses(currentRun.completionStatus)}`}
@@ -378,84 +405,83 @@ function WorkflowsPage() {
               )}
             </div>
           )}
-
-          {/* Simulated execution timeline */}
-          {currentRun && (
-            <div className="mt-4 rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold">Simulated Execution Timeline</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Chronological record of workflow events.
-                  </p>
-                </div>
-
-                <span className="rounded-full bg-muted px-2 py-1 text-xs">
-                  {currentRun.events.length} events
-                </span>
-              </div>
-
-              {currentRun.events.length === 0 ? (
-                <p className="mt-4 text-xs text-muted-foreground">No execution events recorded.</p>
-              ) : (
-                <div className="mt-4 space-y-4">
-                  {currentRun.events.map((event) => {
-                    const isFailure =
-                      event.type === "step_failed" ||
-                      event.type === "workflow_failed" ||
-                      event.type === "approval_rejected";
-
-                    const isApproval = event.type === "approval_requested";
-
-                    const EventIcon = isFailure
-                      ? XCircle
-                      : isApproval
-                        ? ShieldCheck
-                        : event.type === "workflow_started"
-                          ? Activity
-                          : CheckCircle2;
-
-                    const iconColour = isFailure
-                      ? "text-red-600 bg-red-100"
-                      : isApproval
-                        ? "text-amber-700 bg-amber-100"
-                        : "text-emerald-700 bg-emerald-100";
-
-                    return (
-                      <div key={event.id} className="flex items-start gap-3">
-                        <div
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${iconColour}`}
-                        >
-                          <EventIcon className="h-4 w-4" />
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-medium">{event.message}</p>
-
-                          {event.nodeId && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Workflow node: {event.nodeId}
-                            </p>
-                          )}
-
-                          <p className="mt-1 text-[11px] text-muted-foreground">
-                            {new Date(event.timestamp).toLocaleTimeString()}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <p className="mt-4 border-t border-border pt-3 text-[11px] text-muted-foreground">
-                These are simulated event timestamps, not actual operational execution times.
-              </p>
-            </div>
-          )}
         </Panel>
       </div>
 
+      {/* Simulated execution timeline */}
+      {currentRun && (
+        <Panel className="mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold">Simulated Execution Timeline</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Chronological record of workflow events.
+              </p>
+            </div>
+
+            <span className="rounded-full bg-muted px-2 py-1 text-xs">
+              {currentRun.events.length} events
+            </span>
+          </div>
+
+          {currentRun.events.length === 0 ? (
+            <p className="mt-4 text-xs text-muted-foreground">No execution events recorded.</p>
+          ) : (
+            <div className="mt-4 space-y-4">
+              {currentRun.events.map((event) => {
+                const isFailure =
+                  event.type === "step_failed" ||
+                  event.type === "workflow_failed" ||
+                  event.type === "approval_rejected";
+
+                const isApproval = event.type === "approval_requested";
+
+                const EventIcon = isFailure
+                  ? XCircle
+                  : isApproval
+                    ? ShieldCheck
+                    : event.type === "workflow_started"
+                      ? Activity
+                      : CheckCircle2;
+
+                const iconColour = isFailure
+                  ? "text-red-600 bg-red-100"
+                  : isApproval
+                    ? "text-amber-700 bg-amber-100"
+                    : "text-emerald-700 bg-emerald-100";
+
+                return (
+                  <div key={event.id} className="flex items-start gap-3">
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${iconColour}`}
+                    >
+                      <EventIcon className="h-4 w-4" />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium">{event.message}</p>
+
+                      {event.nodeId && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Workflow node: {event.nodeId}
+                        </p>
+                      )}
+
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {new Date(event.timestamp).toLocaleTimeString()}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <p className="mt-4 border-t border-border pt-3 text-[11px] text-muted-foreground">
+            These are simulated event timestamps, not actual operational execution times.
+          </p>
+        </Panel>
+      )}
       {/* Phase 4.1: Execution History */}
       <Panel className="mt-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -551,6 +577,7 @@ function WorkflowsPage() {
                   onClick={() => {
                     setCurrentRun(run);
                     setMessage("");
+                    setValidationIssues([]);
                   }}
                   aria-pressed={isSelected}
                   className={`w-full rounded-lg border p-3 text-left transition-colors ${

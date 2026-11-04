@@ -37,7 +37,79 @@ export interface SimulationRun {
   events: SimulationEvent[];
 }
 
-type WorkflowNode = { id: string; label: string };
+type WorkflowNode = {
+  id: string;
+  label: string;
+};
+
+// Workflow validation
+
+export interface WorkflowValidationIssue {
+  code: string;
+  message: string;
+  nodeId?: string;
+}
+
+export function validateWorkflow(nodes: readonly WorkflowNode[]): WorkflowValidationIssue[] {
+  const issues: WorkflowValidationIssue[] = [];
+
+  if (nodes.length === 0) {
+    return [
+      {
+        code: "EMPTY_WORKFLOW",
+        message: "Workflow must contain at least one step.",
+      },
+    ];
+  }
+
+  const seenIds = new Set<string>();
+
+  for (const node of nodes) {
+    if (!node.id.trim()) {
+      issues.push({
+        code: "MISSING_NODE_ID",
+        message: "Every workflow step must have an ID.",
+      });
+    } else if (seenIds.has(node.id)) {
+      issues.push({
+        code: "DUPLICATE_NODE_ID",
+        message: `Duplicate workflow step ID: ${node.id}.`,
+        nodeId: node.id,
+      });
+    } else {
+      seenIds.add(node.id);
+    }
+
+    if (!node.label.trim()) {
+      issues.push({
+        code: "MISSING_NODE_LABEL",
+        message: "Every workflow step must have a name.",
+        nodeId: node.id,
+      });
+    }
+  }
+
+  const approvalCount = nodes.filter((node) => node.id === "approval").length;
+
+  if (approvalCount === 0) {
+    issues.push({
+      code: "MISSING_APPROVAL",
+      message: "Workflow must contain a human approval step.",
+    });
+  }
+
+  if (approvalCount > 1) {
+    issues.push({
+      code: "DUPLICATE_APPROVAL",
+      message: "Workflow can only contain one human approval step.",
+      nodeId: "approval",
+    });
+  }
+
+  return issues;
+}
+
+// Event creation
 
 function createEvent(
   runId: string,
@@ -55,6 +127,8 @@ function createEvent(
     message,
   };
 }
+
+// Start workflow simulation
 
 export function startSimulation(
   nodes: readonly WorkflowNode[],
@@ -131,6 +205,8 @@ export function startSimulation(
     events,
   };
 }
+
+// Resolve human approval
 
 export function resolveApproval(
   run: SimulationRun,

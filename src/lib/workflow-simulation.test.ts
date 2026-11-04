@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveApproval, startSimulation } from "./workflow-simulation.ts";
+import { resolveApproval, startSimulation, validateWorkflow } from "./workflow-simulation.ts";
 
 const nodes = [
   { id: "trigger", label: "Trigger" },
@@ -90,7 +90,7 @@ test("a workflow without approval fails to start and leaves later steps pending"
   assert.ok(run.steps.slice(1).every((step) => step.status === "Pending"));
 });
 
-// New execution event tests
+// Execution event tests
 
 test("starting a simulation records workflow and approval events", () => {
   const run = startSimulation(nodes, "SIM-009", "2026-10-27T12:06:00.000Z");
@@ -148,4 +148,57 @@ test("execution events have deterministic IDs and chronological timestamps", () 
         new Date(firstRun.events[index - 1].timestamp).getTime(),
     );
   }
+});
+
+// Phase 4.2 - Workflow validation tests
+
+test("an empty workflow returns an EMPTY_WORKFLOW issue", () => {
+  const issues = validateWorkflow([]);
+
+  assert.ok(issues.some((issue) => issue.code === "EMPTY_WORKFLOW"));
+});
+
+test("a workflow without approval returns a MISSING_APPROVAL issue", () => {
+  const invalidNodes = nodes.filter((node) => node.id !== "approval");
+  const issues = validateWorkflow(invalidNodes);
+
+  assert.ok(issues.some((issue) => issue.code === "MISSING_APPROVAL"));
+});
+
+test("a workflow with multiple approval steps returns a DUPLICATE_APPROVAL issue", () => {
+  const invalidNodes = [...nodes, { id: "approval", label: "Second Approval" }];
+
+  const issues = validateWorkflow(invalidNodes);
+
+  assert.ok(issues.some((issue) => issue.code === "DUPLICATE_APPROVAL"));
+});
+
+test("duplicate workflow node IDs return a DUPLICATE_NODE_ID issue", () => {
+  const invalidNodes = [...nodes, { id: "trigger", label: "Another Trigger" }];
+
+  const issues = validateWorkflow(invalidNodes);
+
+  assert.ok(issues.some((issue) => issue.code === "DUPLICATE_NODE_ID"));
+});
+
+test("a workflow step without an ID returns a MISSING_NODE_ID issue", () => {
+  const invalidNodes = [{ id: "", label: "Unnamed ID Step" }, ...nodes];
+
+  const issues = validateWorkflow(invalidNodes);
+
+  assert.ok(issues.some((issue) => issue.code === "MISSING_NODE_ID"));
+});
+
+test("a workflow step without a name returns a MISSING_NODE_LABEL issue", () => {
+  const invalidNodes = [{ id: "empty-label", label: "" }, ...nodes];
+
+  const issues = validateWorkflow(invalidNodes);
+
+  assert.ok(issues.some((issue) => issue.code === "MISSING_NODE_LABEL"));
+});
+
+test("a valid workflow passes validation without issues", () => {
+  const issues = validateWorkflow(nodes);
+
+  assert.deepEqual(issues, []);
 });
