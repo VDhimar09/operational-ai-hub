@@ -8,6 +8,7 @@ import {
   startSimulation,
   type SimulationRun,
   type SimulationStepStatus,
+  type SimulationCompletionStatus,
 } from "@/lib/workflow-simulation";
 import { loadWorkflowRuns, saveWorkflowRuns } from "@/lib/workflow-storage";
 import {
@@ -22,6 +23,8 @@ import {
   Bell,
   Clock,
   XCircle,
+  Search,
+  History,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_layout/workflows")({
@@ -52,11 +55,29 @@ function statusClasses(status: SimulationStepStatus) {
   }
 }
 
+function completionStatusClasses(status: SimulationCompletionStatus) {
+  switch (status) {
+    case "Completed":
+      return "bg-emerald-100 text-emerald-800";
+    case "Waiting for approval":
+      return "bg-amber-100 text-amber-800";
+    case "Rejected":
+    case "Failed":
+      return "bg-red-100 text-red-800";
+    default:
+      return "bg-blue-100 text-blue-800";
+  }
+}
+
 function WorkflowsPage() {
   const [currentRun, setCurrentRun] = useState<SimulationRun | null>(null);
   const [history, setHistory] = useState<SimulationRun[]>([]);
   const [message, setMessage] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Phase 4.1: Search and status filters
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"All" | SimulationCompletionStatus>("All");
 
   // Restore previously saved workflow history when the page loads.
   useEffect(() => {
@@ -103,7 +124,19 @@ function WorkflowsPage() {
     );
   }
 
+  // Phase 4.1: Filter execution history by ID and status.
+  const filteredHistory = history.filter((run) => {
+    const matchesSearch = run.id.toLowerCase().includes(searchTerm.trim().toLowerCase());
+
+    const matchesStatus = statusFilter === "All" || run.completionStatus === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
   const waitingForApproval = currentRun?.completionStatus === "Waiting for approval";
+
+  const completedSteps =
+    currentRun?.steps.filter((step) => step.status === "Completed").length ?? 0;
 
   return (
     <PageContainer>
@@ -152,6 +185,7 @@ function WorkflowsPage() {
       )}
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-4">
+        {/* Workflow palette */}
         <Panel>
           <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Palette
@@ -178,6 +212,7 @@ function WorkflowsPage() {
           </div>
         </Panel>
 
+        {/* Workflow builder */}
         <Panel className="relative overflow-hidden lg:col-span-3">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -206,6 +241,7 @@ function WorkflowsPage() {
             </div>
           </div>
 
+          {/* Workflow nodes */}
           <div className="relative overflow-x-auto rounded-2xl border border-dashed border-border bg-card p-6">
             <div className="flex min-w-[900px] items-start gap-3">
               {workflowNodes.map((node, index) => {
@@ -265,6 +301,7 @@ function WorkflowsPage() {
             </div>
           </div>
 
+          {/* Human approval */}
           {waitingForApproval && (
             <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
               <div className="flex items-start gap-3">
@@ -306,22 +343,39 @@ function WorkflowsPage() {
             </div>
           )}
 
+          {/* Selected execution details */}
           {currentRun && (
             <div className="mt-4 rounded-xl border border-border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">Current simulation</h3>
+                <div>
+                  <h3 className="text-sm font-semibold">Execution Details</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">Selected workflow execution</p>
+                </div>
 
-                <span className="rounded-full bg-muted px-2 py-1 text-xs">
+                <span
+                  className={`rounded-full px-2 py-1 text-xs font-medium ${completionStatusClasses(currentRun.completionStatus)}`}
+                >
                   {currentRun.completionStatus}
                 </span>
               </div>
 
-              <div className="mt-2 text-xs text-muted-foreground">Run ID: {currentRun.id}</div>
+              <div className="mt-3 text-xs text-muted-foreground">Run ID: {currentRun.id}</div>
 
               <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Clock className="h-3.5 w-3.5" />
                 Started: {new Date(currentRun.startedAt).toLocaleString()}
               </div>
+
+              <div className="mt-2 text-xs text-muted-foreground">
+                Steps completed: {completedSteps}/{currentRun.steps.length}
+              </div>
+
+              {currentRun.failureReason && (
+                <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3">
+                  <div className="text-xs font-semibold text-red-800">Failure reason</div>
+                  <p className="mt-1 text-xs text-red-700">{currentRun.failureReason}</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -341,54 +395,58 @@ function WorkflowsPage() {
                 </span>
               </div>
 
-              <div className="mt-4 space-y-4">
-                {currentRun.events.map((event) => {
-                  const isFailure =
-                    event.type === "step_failed" ||
-                    event.type === "workflow_failed" ||
-                    event.type === "approval_rejected";
+              {currentRun.events.length === 0 ? (
+                <p className="mt-4 text-xs text-muted-foreground">No execution events recorded.</p>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  {currentRun.events.map((event) => {
+                    const isFailure =
+                      event.type === "step_failed" ||
+                      event.type === "workflow_failed" ||
+                      event.type === "approval_rejected";
 
-                  const isApproval = event.type === "approval_requested";
+                    const isApproval = event.type === "approval_requested";
 
-                  const EventIcon = isFailure
-                    ? XCircle
-                    : isApproval
-                      ? ShieldCheck
-                      : event.type === "workflow_started"
-                        ? Activity
-                        : CheckCircle2;
+                    const EventIcon = isFailure
+                      ? XCircle
+                      : isApproval
+                        ? ShieldCheck
+                        : event.type === "workflow_started"
+                          ? Activity
+                          : CheckCircle2;
 
-                  const iconColour = isFailure
-                    ? "text-red-600 bg-red-100"
-                    : isApproval
-                      ? "text-amber-700 bg-amber-100"
-                      : "text-emerald-700 bg-emerald-100";
+                    const iconColour = isFailure
+                      ? "text-red-600 bg-red-100"
+                      : isApproval
+                        ? "text-amber-700 bg-amber-100"
+                        : "text-emerald-700 bg-emerald-100";
 
-                  return (
-                    <div key={event.id} className="flex items-start gap-3">
-                      <div
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${iconColour}`}
-                      >
-                        <EventIcon className="h-4 w-4" />
-                      </div>
+                    return (
+                      <div key={event.id} className="flex items-start gap-3">
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${iconColour}`}
+                        >
+                          <EventIcon className="h-4 w-4" />
+                        </div>
 
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium">{event.message}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium">{event.message}</p>
 
-                        {event.nodeId && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Workflow node: {event.nodeId}
+                          {event.nodeId && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Workflow node: {event.nodeId}
+                            </p>
+                          )}
+
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            {new Date(event.timestamp).toLocaleTimeString()}
                           </p>
-                        )}
-
-                        <p className="mt-1 text-[11px] text-muted-foreground">
-                          {new Date(event.timestamp).toLocaleTimeString()}
-                        </p>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
 
               <p className="mt-4 border-t border-border pt-3 text-[11px] text-muted-foreground">
                 These are simulated event timestamps, not actual operational execution times.
@@ -398,44 +456,142 @@ function WorkflowsPage() {
         </Panel>
       </div>
 
+      {/* Phase 4.1: Execution History */}
       <Panel className="mt-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Simulation history</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-primary" />
+              <h2 className="text-sm font-semibold">Execution History</h2>
+            </div>
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              Search, filter and inspect previous workflow executions.
+            </p>
+          </div>
 
           <span className="text-xs text-muted-foreground">
-            {history.length} run{history.length === 1 ? "" : "s"} · Saved locally
+            {filteredHistory.length} of {history.length} runs · Saved locally
           </span>
         </div>
 
+        {/* Search and filters */}
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search by simulation ID..."
+              aria-label="Search workflow executions"
+              className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+
+          <select
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(event.target.value as "All" | SimulationCompletionStatus)
+            }
+            aria-label="Filter executions by status"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+          >
+            <option value="All">All statuses</option>
+            <option value="Completed">Completed</option>
+            <option value="Failed">Failed</option>
+            <option value="Rejected">Rejected</option>
+            <option value="Waiting for approval">Waiting for approval</option>
+            <option value="In progress">In progress</option>
+          </select>
+        </div>
+
+        {/* History records */}
         {history.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No simulations yet. Select Simulate to start your first run.
-          </p>
+          <div className="rounded-lg border border-dashed border-border p-8 text-center">
+            <History className="mx-auto h-8 w-8 text-muted-foreground" />
+            <p className="mt-3 text-sm font-medium">No executions yet</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Select Simulate to start your first workflow run.
+            </p>
+          </div>
+        ) : filteredHistory.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-border p-8 text-center">
+            <Search className="mx-auto h-8 w-8 text-muted-foreground" />
+            <p className="mt-3 text-sm font-medium">No matching executions</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Try another simulation ID or status filter.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm("");
+                setStatusFilter("All");
+              }}
+              className="mt-3 text-xs font-medium text-primary hover:underline"
+            >
+              Clear filters
+            </button>
+          </div>
         ) : (
           <div className="space-y-3">
-            {history.map((run) => (
-              <div
-                key={run.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
-              >
-                <div>
-                  <div className="text-sm font-medium">{run.id}</div>
+            {filteredHistory.map((run) => {
+              const runCompletedSteps = run.steps.filter(
+                (step) => step.status === "Completed",
+              ).length;
 
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {new Date(run.startedAt).toLocaleString()}
+              const isSelected = currentRun?.id === run.id;
+
+              return (
+                <button
+                  key={run.id}
+                  type="button"
+                  onClick={() => {
+                    setCurrentRun(run);
+                    setMessage("");
+                  }}
+                  aria-pressed={isSelected}
+                  className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                    isSelected ? "border-primary bg-primary/5" : "border-border hover:bg-accent/30"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold">{run.id}</span>
+
+                        {isSelected && (
+                          <span className="text-[10px] font-medium text-primary">Selected</span>
+                        )}
+                      </div>
+
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        {new Date(run.startedAt).toLocaleString()}
+                      </div>
+
+                      <div className="mt-2 text-xs text-muted-foreground">
+                        {runCompletedSteps}/{run.steps.length} steps completed
+                        {" · "}
+                        {run.events.length} events
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-1 text-[10px] font-medium ${completionStatusClasses(run.completionStatus)}`}
+                      >
+                        {run.completionStatus}
+                      </span>
+
+                      <span className="text-xs font-medium text-primary">View details →</span>
+                    </div>
                   </div>
-
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {run.steps.filter((step) => step.status === "Completed").length}/
-                    {run.steps.length} steps completed
-                  </div>
-                </div>
-
-                <span className="rounded-full bg-muted px-2 py-1 text-xs">
-                  {run.completionStatus}
-                </span>
-              </div>
-            ))}
+                </button>
+              );
+            })}
           </div>
         )}
       </Panel>
