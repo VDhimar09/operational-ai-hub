@@ -27,6 +27,8 @@ import {
   XCircle,
   Search,
   History,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_layout/workflows")({
@@ -40,6 +42,65 @@ const iconMap: Record<string, typeof Bot> = {
   action: Bot,
   terminal: CheckCircle2,
 };
+
+type WorkflowNodeKind = "trigger" | "ai" | "human" | "action" | "terminal";
+
+interface EditableWorkflowNode {
+  id: string;
+  label: string;
+  kind: WorkflowNodeKind;
+  desc: string;
+}
+
+const workflowPalette: {
+  name: string;
+  kind: WorkflowNodeKind;
+  description: string;
+  icon: typeof Bot;
+}[] = [
+  {
+    name: "Trigger",
+    kind: "trigger",
+    description: "Start the workflow from an event or signal.",
+    icon: Zap,
+  },
+  {
+    name: "AI Analysis",
+    kind: "ai",
+    description: "Analyse and enrich the incoming event.",
+    icon: Sparkles,
+  },
+  {
+    name: "Risk Assessment",
+    kind: "ai",
+    description: "Assess operational risk and potential impact.",
+    icon: ShieldCheck,
+  },
+  {
+    name: "Human Approval",
+    kind: "human",
+    description: "Pause for a human decision before continuing.",
+    icon: Users,
+  },
+  {
+    name: "Task Creation",
+    kind: "action",
+    description: "Create and assign an operational task.",
+    icon: Bot,
+  },
+  {
+    name: "Notification",
+    kind: "action",
+    description: "Notify relevant teams and stakeholders.",
+    icon: Bell,
+  },
+  {
+    name: "Resolution",
+    kind: "terminal",
+    description: "Verify the outcome and close the workflow.",
+    icon: CheckCircle2,
+  },
+];
 
 function statusClasses(status: SimulationStepStatus) {
   switch (status) {
@@ -78,7 +139,15 @@ function WorkflowsPage() {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [validationIssues, setValidationIssues] = useState<WorkflowValidationIssue[]>([]);
 
-  // Phase 4.1: Search and status filters
+  // Phase 4.3: Editable workflow steps.
+  const [nodes, setNodes] = useState<EditableWorkflowNode[]>(() =>
+    workflowNodes.map((node) => ({
+      ...node,
+      kind: node.kind as WorkflowNodeKind,
+    })),
+  );
+
+  // Phase 4.1: Search and status filters.
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | SimulationCompletionStatus>("All");
 
@@ -98,20 +167,57 @@ function WorkflowsPage() {
     }
   }, [history, historyLoaded]);
 
+  // Add a new workflow step from the palette.
+  function addWorkflowNode(template: (typeof workflowPalette)[number]) {
+    if (template.kind === "human" && nodes.some((node) => node.id === "approval")) {
+      setMessage("Your workflow already contains a Human Approval step.");
+      return;
+    }
+
+    let id = template.kind === "human" ? "approval" : `${template.kind}-${Date.now()}`;
+
+    while (nodes.some((node) => node.id === id)) {
+      id = `${template.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    const newNode: EditableWorkflowNode = {
+      id,
+      label: template.name,
+      kind: template.kind,
+      desc: template.description,
+    };
+
+    setNodes((previous) => [...previous, newNode]);
+    setCurrentRun(null);
+    setValidationIssues([]);
+    setMessage(`${template.name} added to the workflow.`);
+  }
+
+  // Remove a workflow step.
+  function removeWorkflowNode(nodeId: string) {
+    const nodeToRemove = nodes.find((node) => node.id === nodeId);
+
+    if (!nodeToRemove) return;
+
+    setNodes((previous) => previous.filter((node) => node.id !== nodeId));
+
+    setCurrentRun(null);
+    setValidationIssues([]);
+    setMessage(`${nodeToRemove.label} removed. Validate the workflow before running it.`);
+  }
+
+  // Validate and simulate the edited workflow.
   function simulate() {
-    // Validate the workflow before starting simulation.
-    const issues = validateWorkflow(workflowNodes);
+    const issues = validateWorkflow(nodes);
 
     setValidationIssues(issues);
 
-    // Stop simulation if validation fails.
     if (issues.length > 0) {
       setMessage("Workflow validation failed. Please fix the issues below.");
       return;
     }
 
-    // Start simulation only when validation passes.
-    const run = startSimulation(workflowNodes, `SIM-${Date.now()}`, new Date().toISOString());
+    const run = startSimulation(nodes, `SIM-${Date.now()}`, new Date().toISOString());
 
     setCurrentRun(run);
     setHistory((previous) => [run, ...previous].slice(0, 10));
@@ -119,6 +225,7 @@ function WorkflowsPage() {
     setMessage("Workflow validation passed. Simulation started successfully.");
   }
 
+  // Resolve human approval.
   function decideApproval(decision: "approve" | "reject") {
     if (!currentRun) return;
 
@@ -220,33 +327,46 @@ function WorkflowsPage() {
           </div>
 
           <div className="space-y-2">
-            {[
-              { name: "Trigger", icon: Zap },
-              { name: "AI Analysis", icon: Sparkles },
-              { name: "Risk Assessment", icon: ShieldCheck },
-              { name: "Human Approval", icon: Users },
-              { name: "Task Creation", icon: Bot },
-              { name: "Notification", icon: Bell },
-              { name: "Resolution", icon: CheckCircle2 },
-            ].map((item) => (
-              <div
-                key={item.name}
-                className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-card px-3 py-2 text-xs"
-              >
-                <item.icon className="h-3.5 w-3.5 text-primary" />
-                {item.name}
-              </div>
-            ))}
-          </div>
-        </Panel>
+            {workflowPalette.map((item) => {
+              const ApprovalIcon = item.icon;
+              const approvalAlreadyExists =
+                item.kind === "human" && nodes.some((node) => node.id === "approval");
 
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => addWorkflowNode(item)}
+                  disabled={approvalAlreadyExists}
+                  title={
+                    approvalAlreadyExists
+                      ? "Only one Human Approval step is allowed."
+                      : `Add ${item.name}`
+                  }
+                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-card px-3 py-2 text-left text-xs transition-colors hover:border-primary hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span className="flex items-center gap-2">
+                    <ApprovalIcon className="h-3.5 w-3.5 text-primary" />
+                    {item.name}
+                  </span>
+
+                  <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="mt-3 text-[11px] text-muted-foreground">
+            Select a step to add it to the end of your workflow.
+          </p>
+        </Panel>
         {/* Workflow builder */}
         <Panel className="relative overflow-hidden lg:col-span-3">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-sm font-semibold">Cyber Incident Response — v4.2</div>
+              <div className="text-sm font-semibold">Cyber Incident Response — v4.3</div>
               <div className="text-xs text-muted-foreground">
-                Local deterministic simulation · Sample workflow
+                Editable workflow · Local deterministic simulation
               </div>
             </div>
 
@@ -269,49 +389,72 @@ function WorkflowsPage() {
             </div>
           </div>
 
-          {/* Workflow nodes */}
+          {/* Editable workflow nodes */}
           <div className="relative overflow-x-auto rounded-2xl border border-dashed border-border bg-card p-6">
-            <div className="flex min-w-[900px] items-start gap-3">
-              {workflowNodes.map((node, index) => {
-                const Icon = iconMap[node.kind] ?? Bot;
-                const step = currentRun?.steps.find((item) => item.nodeId === node.id);
+            {nodes.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-8 text-center">
+                <GitBranch className="mx-auto h-7 w-7 text-muted-foreground" />
+                <p className="mt-2 text-sm font-medium">Your workflow is empty</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Add steps from the palette to start building your workflow.
+                </p>
+              </div>
+            ) : (
+              <div className="flex min-w-[900px] items-start gap-3">
+                {nodes.map((node, index) => {
+                  const Icon = iconMap[node.kind] ?? Bot;
+                  const step = currentRun?.steps.find((item) => item.nodeId === node.id);
 
-                return (
-                  <div key={node.id} className="flex items-start gap-3">
-                    <div className="w-40 rounded-xl border border-border bg-card p-3 shadow-sm">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <Icon className="h-3.5 w-3.5" />
+                  return (
+                    <div key={node.id} className="flex items-start gap-3">
+                      <div className="w-44 rounded-xl border border-border bg-card p-3 shadow-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                              <Icon className="h-3.5 w-3.5" />
+                            </div>
+
+                            <span className="text-xs font-semibold">{node.label}</span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => removeWorkflowNode(node.id)}
+                            aria-label={`Remove ${node.label}`}
+                            title={`Remove ${node.label}`}
+                            className="rounded p-1 text-muted-foreground hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
 
-                        <span className="text-xs font-semibold">{node.label}</span>
+                        <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                          {node.desc}
+                        </p>
+
+                        {step && (
+                          <div
+                            className={`mt-3 inline-flex rounded-full px-2 py-1 text-[10px] font-medium ${statusClasses(step.status)}`}
+                          >
+                            {step.status}
+                          </div>
+                        )}
                       </div>
 
-                      <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                        {node.desc}
-                      </p>
-
-                      {step && (
-                        <div
-                          className={`mt-3 inline-flex rounded-full px-2 py-1 text-[10px] font-medium ${statusClasses(step.status)}`}
-                        >
-                          {step.status}
+                      {index < nodes.length - 1 && (
+                        <div className="mt-8 flex items-center text-muted-foreground">
+                          <GitBranch className="h-4 w-4" />
                         </div>
                       )}
                     </div>
-
-                    {index < workflowNodes.length - 1 && (
-                      <div className="mt-8 flex items-center text-muted-foreground">
-                        <GitBranch className="h-4 w-4" />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </Panel>
       </div>
+
       {/* Execution controls and details */}
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel>
@@ -407,7 +550,6 @@ function WorkflowsPage() {
           )}
         </Panel>
       </div>
-
       {/* Simulated execution timeline */}
       {currentRun && (
         <Panel className="mt-4">
@@ -482,6 +624,7 @@ function WorkflowsPage() {
           </p>
         </Panel>
       )}
+
       {/* Phase 4.1: Execution History */}
       <Panel className="mt-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
