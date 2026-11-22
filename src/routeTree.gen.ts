@@ -11,15 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LayoutIndexRouteImport } from './routes/_layout.index'
-import { Route as LayoutWorkflowsRouteImport } from './routes/_layout.workflows'
-import { Route as LayoutTeamsRouteImport } from './routes/_layout.teams'
-import { Route as LayoutSettingsRouteImport } from './routes/_layout.settings'
-import { Route as LayoutNotificationsRouteImport } from './routes/_layout.notifications'
-import { Route as LayoutKnowledgeRouteImport } from './routes/_layout.knowledge'
-import { Route as LayoutEventsRouteImport } from './routes/_layout.events'
-import { Route as LayoutAnalyticsRouteImport } from './routes/_layout.analytics'
-import { Route as LayoutAiOperationsRouteImport } from './routes/_layout.ai-operations'
 import { Route as LayoutAiAgentsRouteImport } from './routes/_layout.ai-agents'
+import { Route as LayoutAiOperationsRouteImport } from './routes/_layout.ai-operations'
+import { Route as LayoutAnalyticsRouteImport } from './routes/_layout.analytics'
+import { Route as LayoutEventsRouteImport } from './routes/_layout.events'
+import { Route as LayoutKnowledgeRouteImport } from './routes/_layout.knowledge'
+import { Route as LayoutNotificationsRouteImport } from './routes/_layout.notifications'
+import { Route as LayoutSettingsRouteImport } from './routes/_layout.settings'
+import { Route as LayoutTeamsRouteImport } from './routes/_layout.teams'
+import { Route as LayoutWorkflowsRouteImport } from './routes/_layout.workflows'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -30,39 +30,9 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutWorkflowsRoute = LayoutWorkflowsRouteImport.update({
-  id: '/workflows',
-  path: '/workflows',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutTeamsRoute = LayoutTeamsRouteImport.update({
-  id: '/teams',
-  path: '/teams',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutNotificationsRoute = LayoutNotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutKnowledgeRoute = LayoutKnowledgeRouteImport.update({
-  id: '/knowledge',
-  path: '/knowledge',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutEventsRoute = LayoutEventsRouteImport.update({
-  id: '/events',
-  path: '/events',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutAnalyticsRoute = LayoutAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
+const LayoutAiAgentsRoute = LayoutAiAgentsRouteImport.update({
+  id: '/ai-agents',
+  path: '/ai-agents',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutAiOperationsRoute = LayoutAiOperationsRouteImport.update({
@@ -70,9 +40,39 @@ const LayoutAiOperationsRoute = LayoutAiOperationsRouteImport.update({
   path: '/ai-operations',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutAiAgentsRoute = LayoutAiAgentsRouteImport.update({
-  id: '/ai-agents',
-  path: '/ai-agents',
+const LayoutAnalyticsRoute = LayoutAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutEventsRoute = LayoutEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutKnowledgeRoute = LayoutKnowledgeRouteImport.update({
+  id: '/knowledge',
+  path: '/knowledge',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutNotificationsRoute = LayoutNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutTeamsRoute = LayoutTeamsRouteImport.update({
+  id: '/teams',
+  path: '/teams',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutWorkflowsRoute = LayoutWorkflowsRouteImport.update({
+  id: '/workflows',
+  path: '/workflows',
   getParentRoute: () => LayoutRoute,
 } as any)
 
@@ -174,53 +174,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutIndexRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/workflows': {
-      id: '/_layout/workflows'
-      path: '/workflows'
-      fullPath: '/workflows'
-      preLoaderRoute: typeof LayoutWorkflowsRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/teams': {
-      id: '/_layout/teams'
-      path: '/teams'
-      fullPath: '/teams'
-      preLoaderRoute: typeof LayoutTeamsRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/settings': {
-      id: '/_layout/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof LayoutSettingsRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/notifications': {
-      id: '/_layout/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof LayoutNotificationsRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/knowledge': {
-      id: '/_layout/knowledge'
-      path: '/knowledge'
-      fullPath: '/knowledge'
-      preLoaderRoute: typeof LayoutKnowledgeRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/events': {
-      id: '/_layout/events'
-      path: '/events'
-      fullPath: '/events'
-      preLoaderRoute: typeof LayoutEventsRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/analytics': {
-      id: '/_layout/analytics'
-      path: '/analytics'
-      fullPath: '/analytics'
-      preLoaderRoute: typeof LayoutAnalyticsRouteImport
+    '/_layout/ai-agents': {
+      id: '/_layout/ai-agents'
+      path: '/ai-agents'
+      fullPath: '/ai-agents'
+      preLoaderRoute: typeof LayoutAiAgentsRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/ai-operations': {
@@ -230,11 +188,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAiOperationsRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/ai-agents': {
-      id: '/_layout/ai-agents'
-      path: '/ai-agents'
-      fullPath: '/ai-agents'
-      preLoaderRoute: typeof LayoutAiAgentsRouteImport
+    '/_layout/analytics': {
+      id: '/_layout/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof LayoutAnalyticsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/events': {
+      id: '/_layout/events'
+      path: '/events'
+      fullPath: '/events'
+      preLoaderRoute: typeof LayoutEventsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/knowledge': {
+      id: '/_layout/knowledge'
+      path: '/knowledge'
+      fullPath: '/knowledge'
+      preLoaderRoute: typeof LayoutKnowledgeRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/notifications': {
+      id: '/_layout/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof LayoutNotificationsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/settings': {
+      id: '/_layout/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof LayoutSettingsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/teams': {
+      id: '/_layout/teams'
+      path: '/teams'
+      fullPath: '/teams'
+      preLoaderRoute: typeof LayoutTeamsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/workflows': {
+      id: '/_layout/workflows'
+      path: '/workflows'
+      fullPath: '/workflows'
+      preLoaderRoute: typeof LayoutWorkflowsRouteImport
       parentRoute: typeof LayoutRoute
     }
   }
