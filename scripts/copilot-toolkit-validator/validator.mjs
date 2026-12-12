@@ -154,23 +154,19 @@ export async function discoverToolkitFiles(rootDir) {
     if (!entry.isDirectory()) continue;
     const skillPath = path.join(skillsDir, entry.name, "SKILL.md");
     if (await isFile(skillPath)) {
-      files.push({ type: "skill", absolutePath: skillPath, filePath: toFilePath(rootDir, skillPath) });
+      files.push({
+        type: "skill",
+        absolutePath: skillPath,
+        filePath: toFilePath(rootDir, skillPath),
+      });
     }
   }
 
-  await addFilesFromDirectory(
-    files,
-    rootDir,
-    path.join(githubDir, "prompts"),
-    "prompt",
-    (name) => name.endsWith(".prompt.md"),
+  await addFilesFromDirectory(files, rootDir, path.join(githubDir, "prompts"), "prompt", (name) =>
+    name.endsWith(".prompt.md"),
   );
-  await addFilesFromDirectory(
-    files,
-    rootDir,
-    path.join(githubDir, "agents"),
-    "agent",
-    (name) => name.endsWith(".agent.md"),
+  await addFilesFromDirectory(files, rootDir, path.join(githubDir, "agents"), "agent", (name) =>
+    name.endsWith(".agent.md"),
   );
   await addFilesFromDirectory(
     files,
@@ -230,7 +226,9 @@ function validateRequiredMetadata(file, parsed) {
     const valid =
       expectedType === "string"
         ? typeof value === "string" && value.trim().length > 0
-        : Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string" && item.trim());
+        : Array.isArray(value) &&
+          value.length > 0 &&
+          value.every((item) => typeof item === "string" && item.trim());
 
     if (!valid) {
       findings.push(
@@ -269,9 +267,11 @@ export async function validateToolkit(rootDir) {
           ruleId: `${file.type}.frontmatter-malformed`,
           filePath: file.filePath,
           line: error.line,
-          explanation: "The YAML frontmatter cannot be read by the repository's supported metadata parser.",
+          explanation:
+            "The YAML frontmatter cannot be read by the repository's supported metadata parser.",
           evidence: error.message,
-          suggestedFix: "Use scalar key/value metadata and indented string lists between matching --- delimiters.",
+          suggestedFix:
+            "Use scalar key/value metadata and indented string lists between matching --- delimiters.",
         }),
       );
     }

@@ -23,10 +23,13 @@ async function createFixture(files = {}, directories = []) {
 
 function validToolkitFiles() {
   return {
-    ".github/skills/example-skill/SKILL.md": "---\nname: example-skill\ndescription: Example skill\n---\n# Example\n",
-    ".github/prompts/example.prompt.md": "---\nagent: agent\ndescription: Example prompt\n---\n# Example\n",
-    ".github/agents/example.agent.md": "---\nname: example-agent\ndescription: Example agent\ntools:\n  - read\n  - search\n---\n# Example\n",
-    ".github/instructions/example.instructions.md": "---\napplyTo: \"src/**/*.ts\"\n---\n# Example\n",
+    ".github/skills/example-skill/SKILL.md":
+      "---\nname: example-skill\ndescription: Example skill\n---\n# Example\n",
+    ".github/prompts/example.prompt.md":
+      "---\nagent: agent\ndescription: Example prompt\n---\n# Example\n",
+    ".github/agents/example.agent.md":
+      "---\nname: example-agent\ndescription: Example agent\ntools:\n  - read\n  - search\n---\n# Example\n",
+    ".github/instructions/example.instructions.md": '---\napplyTo: "src/**/*.ts"\n---\n# Example\n',
     ".github/copilot-instructions.md": "# Global Copilot Instructions\n",
   };
 }
@@ -38,7 +41,9 @@ async function withFixture(t, files, assertion, directories) {
 }
 
 test("parses scalar frontmatter and indented string lists", () => {
-  const parsed = parseFrontmatter("---\nname: example\ntools:\n  - read\n  - search\n---\n# Body\n");
+  const parsed = parseFrontmatter(
+    "---\nname: example\ntools:\n  - read\n  - search\n---\n# Body\n",
+  );
 
   assert.equal(parsed.present, true);
   assert.deepEqual(parsed.metadata, { name: "example", tools: ["read", "search"] });
@@ -78,7 +83,8 @@ test("reports malformed and missing prompt frontmatter", async (t) => {
 
 test("reports invalid custom agent tool declarations", async (t) => {
   const files = validToolkitFiles();
-  files[".github/agents/example.agent.md"] = "---\nname: example-agent\ndescription: Example agent\ntools: read\n---\n# Example\n";
+  files[".github/agents/example.agent.md"] =
+    "---\nname: example-agent\ndescription: Example agent\ntools: read\n---\n# Example\n";
 
   await withFixture(t, files, async (rootDir) => {
     const { findings } = await validateToolkit(rootDir);
